@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>MINECRAFT // WEB :: BOOT CONSOLE</title>
+<style>
+  :root{
+    --green:#37ff7a; --green-dim:#1c8f47; --amber:#ffcc3a; --cyan:#4fe8ff;
+    --bg:#040705; --panel:rgba(8,16,11,.82); --line:rgba(55,255,122,.28);
+    --mono:ui-monospace,'Cascadia Code','DejaVu Sans Mono',Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--green);
+    font-family:var(--mono);-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+  a{color:var(--cyan);}
+  /* CRT layers */
+  #crt{position:fixed;inset:0;pointer-events:none;z-index:50;}
+  #crt::before{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.18) 3px,rgba(0,0,0,0) 4px);
+    mix-blend-mode:multiply;animation:flick 6s steps(30) infinite;}
+  #crt::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(120% 120% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.65) 100%);}
+  @keyframes flick{0%,97%,100%{opacity:1}98%{opacity:.82}99%{opacity:.94}}
+  #rain{position:fixed;inset:0;z-index:0;display:block;opacity:.34;}
+
+  .stage{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:clamp(14px,4vw,40px);overflow:auto;}
+  .hidden{display:none !important;}
+  .wrap{width:100%;max-width:880px;margin:auto;}
+
+  /* boot */
+  .head{font-size:clamp(22px,5.4vw,40px);letter-spacing:2px;line-height:1.05;margin:0 0 4px;}
+  .head b{color:var(--amber);font-weight:800;}
+  .sub{color:var(--green-dim);font-size:clamp(12px,2.6vw,15px);margin:0 0 16px;letter-spacing:1px;}
+  .term{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:clamp(12px,2.6vw,20px);box-shadow:0 0 28px rgba(55,255,122,.10),inset 0 0 40px rgba(0,0,0,.5);
+    min-height:min(56vh,380px);font-size:clamp(12.5px,2.7vw,15px);}
+  .bar{margin-top:14px;}
+  .bar .track{height:14px;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:rgba(0,0,0,.4);}
+  .bar .fill{height:100%;width:0;background:linear-gradient(90deg,var(--green-dim),var(--green));transition:width .12s linear;}
+  .bar .pct{font-size:12px;color:var(--green-dim);margin-top:6px;display:flex;justify-content:space-between;letter-spacing:1px;}
+  .line{white-space:pre-wrap;word-break:break-word;margin:0 0 2px;}
+  .line .k{color:var(--cyan);}
+  .line .ok{color:var(--green);}
+  .cur{display:inline-block;width:9px;height:1.05em;background:var(--green);vertical-align:-2px;
+    margin-left:2px;animation:blink 1s steps(2) infinite;}
+  @keyframes blink{50%{opacity:0}}
+  .hint{margin-top:14px;color:var(--green-dim);font-size:13px;}
+
+  /* buttons */
+  button{font-family:var(--mono);cursor:pointer;color:var(--bg);background:var(--green);
+    border:none;border-radius:8px;padding:14px 22px;font-size:16px;font-weight:800;letter-spacing:1px;
+    min-height:48px;min-width:140px;transition:transform .08s,box-shadow .2s,background .2s;}
+  button:hover{box-shadow:0 0 22px rgba(55,255,122,.5);transform:translateY(-1px);}
+  button:focus-visible{outline:3px solid var(--amber);outline-offset:3px;}
+  button.ghost{background:transparent;color:var(--green);border:1px solid var(--line);font-weight:700;}
+  button.ghost:hover{background:rgba(55,255,122,.08);}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px;}
+
+  /* intro */
+  .ascii{color:var(--green);font-size:clamp(8px,2.1vw,14px);line-height:1.05;white-space:pre;
+    overflow-x:auto;margin:0 0 12px;text-shadow:0 0 10px rgba(55,255,122,.4);}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;}
+  .card h3{margin:0 0 10px;font-size:14px;letter-spacing:2px;color:var(--amber);text-transform:uppercase;}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;}
+  .kv .kk{color:var(--green-dim);}
+  .kv .kk::after{content:"";}
+  .keys{display:flex;flex-wrap:wrap;gap:8px;}
+  .key{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:7px;
+    padding:7px 10px;font-size:13px;background:rgba(0,0,0,.28);min-height:40px;}
+  .key b{color:var(--bg);background:var(--green);border-radius:4px;padding:2px 8px;font-size:12.5px;
+    min-width:34px;text-align:center;box-shadow:0 2px 0 var(--green-dim);}
+  .p{font-size:14px;line-height:1.7;color:#c8ffd8;margin:0 0 10px;}
+  .tag{display:inline-block;border:1px solid var(--line);color:var(--cyan);border-radius:20px;
+    padding:3px 12px;font-size:12px;letter-spacing:1px;margin:0 6px 6px 0;}
+  .stat{color:var(--green);}
+  .stat::before{content:"● ";color:var(--green);}
+
+  /* game */
+  #game{position:fixed;inset:0;z-index:20;background:#000;}
+  #game iframe{width:100%;height:100%;border:0;display:block;}
+  #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;gap:16px;background:var(--bg);color:var(--green);text-align:center;padding:24px;z-index:21;}
+  #loading .sp{width:52px;height:52px;border:3px solid var(--line);border-top-color:var(--green);
+    border-radius:50%;animation:spin 1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #hud{position:fixed;top:12px;right:12px;z-index:30;display:flex;gap:8px;align-items:center;}
+  #hud button{padding:10px 16px;min-height:44px;min-width:auto;font-size:13px;}
+  #hud .badge{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;
+    color:var(--green-dim);font-size:12px;letter-spacing:1px;}
+  .note{font-size:12.5px;color:var(--green-dim);margin-top:12px;line-height:1.6;}
+  @media (max-width:520px){
+    .head{letter-spacing:0;}
+    #hud{top:8px;right:8px;}
+    #hud .badge{display:none;}
+  }
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<div id="crt" aria-hidden="true"></div>
+
+<!-- ===== STAGE 1: BOOT ===== -->
+<section id="boot" class="stage">
+  <div class="wrap">
+    <h1 class="head">MINECRAFT&nbsp;<b>//</b>&nbsp;WEB</h1>
+    <p class="sub">EAGLERCRAFTX ENGINE &nbsp;·&nbsp; BROWSER&nbsp;RUNTIME&nbsp;BOOTSTRAP</p>
+    <div class="term" id="term" role="log" aria-live="polite" aria-label="boot log"></div>
+    <div class="bar">
+      <div class="track"><div class="fill" id="fill"></div></div>
+      <div class="pct"><span>LOADING KERNEL</span><span id="pct">0%</span></div>
+    </div>
+    <div class="row">
+      <button id="toIntro" class="ghost">[ ENTER CONSOLE ]</button>
+      <span class="hint">按 <b>空格 / 回车</b> 跳过开机动画</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STAGE 2: INTRO ===== -->
+<section id="intro" class="stage hidden">
+  <div class="wrap">
+<pre class="ascii">
+ __  __ ___ ____   ___  _   _ ____  _   _ _____
+|  \/  |_ _|  _ \ / _ \| | | / ___|| | | |_   _|
+| |\/| || || |_) | | | | | | \___ \| |_| | | |
+| |  | || ||  __/| |_| | |_| |___) |  _  | | |
+|_|  |_|___|_|    \___/ \___/|____/|_| |_| |_|
+        W E B   ·   1 . 8 . 8
+</pre>
+    <div class="grid">
+      <div class="card">
+        <h3>SYSTEM</h3>
+        <div class="kv">
+          <span class="kk">engine</span><span>EaglercraftX</span>
+          <span class="kk">client</span><span>Minecraft 1.8.8</span>
+          <span class="kk">render</span><span>WebGL2 / TeaVM</span>
+          <span class="kk">transport</span><span>WebSocket</span>
+          <span class="kk">status</span><span class="stat">ONLINE</span>
+        </div>
+        <div style="margin-top:12px">
+          <span class="tag">创造 / 生存</span>
+          <span class="tag">多人联机</span>
+          <span class="tag">纯浏览器运行</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>CONTROLS</h3>
+        <div class="keys">
+          <span class="key"><b>WASD</b>移动</span>
+          <span class="key"><b>SPC</b>跳跃</span>
+          <span class="key"><b>SHIFT</b>潜行</span>
+          <span class="key"><b>MOUSE</b>视角</span>
+          <span class="key"><b>LMB</b>破坏</span>
+          <span class="key"><b>RMB</b>放置</span>
+          <span class="key"><b>1-9</b>快捷栏</span>
+          <span class="key"><b>E</b>背包</span>
+          <span class="key"><b>T</b>聊天</span>
+          <span class="key"><b>F3</b>调试</span>
+        </div>
+      </div>
+    </div>
+    <p class="p" style="margin-top:16px">欢迎来到 <b style="color:var(--amber)">MINECRAFT&nbsp;//&nbsp;WEB</b>。游戏在浏览器端直接运行，无需下载客户端；画面由 WebGL 渲染，存档保存在你本地。点击下面的按钮进入服务器。</p>
+    <div class="row">
+      <button id="launch">▶ [ LAUNCH GAME ]</button>
+      <button id="backBoot" class="ghost">↺ 重播开机</button>
+    </div>
+    <p class="note">提示：点击开始后将从本站点加载游戏引擎（体积较大，首次加载请稍候）。引擎与美术素材版权归 Mojang / Microsoft 及 EaglercraftX 作者所有。</p>
+  </div>
+</section>
+
+<!-- ===== STAGE 3: GAME ===== -->
+<div id="game" class="hidden" aria-label="game frame">
+  <div id="loading">
+    <div class="sp"></div>
+    <div>INITIALIZING GAME SESSION …</div>
+    <div class="note" style="max-width:420px">若长时间停在此处，可能是浏览器拦截了脚本 / 指针锁定，或网络无法访问本站点。</div>
+  </div>
+</div>
+<div id="hud" class="hidden">
+  <span class="badge">SESSION · ACTIVE</span>
+  <button id="toIntro2" class="ghost">[ INTRO ]</button>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  // ====== 配置：把这里改成你自己的游戏页地址即可 ======
+  var GAME_URL = "https://minecraft.yangweb.dpdns.org/";
+  // ===================================================
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var boot=document.getElementById('boot'), intro=document.getElementById('intro'),
+      game=document.getElementById('game'), hud=document.getElementById('hud'),
+      term=document.getElementById('term'), fill=document.getElementById('fill'),
+      pct=document.getElementById('pct'), loading=document.getElementById('loading');
+
+  function show(el){el.classList.remove('hidden');}
+  function hide(el){el.classList.add('hidden');}
+
+  /* ---- matrix rain ---- */
+  var rain=document.getElementById('rain'), ctx=rain.getContext('2d'), cols=0, drops=[], W=0,H=0, raf=0;
+  var glyphs="アカサタナハマヤラワｦｧｨｩ0123456789ABCDEF<>[]{}/\\|=+*#".split('');
+  function resize(){
+    W=rain.width=window.innerWidth; H=rain.height=window.innerHeight;
+    var fs=14; cols=Math.floor(W/fs); drops=[]; for(var i=0;i<cols;i++)drops[i]=Math.random()*-H/fs;
+  }
+  function draw(){
+    ctx.fillStyle='rgba(4,7,5,0.10)'; ctx.fillRect(0,0,W,H);
+    ctx.font='14px monospace';
+    for(var i=0;i<cols;i++){
+      var c=glyphs[(Math.random()*glyphs.length)|0];
+      var y=drops[i]*14;
+      ctx.fillStyle = Math.random()<0.08 ? '#b6ffcf' : '#1c8f47';
+      ctx.fillText(c, i*14, y);
+      if(y>H && Math.random()>0.975) drops[i]=0;
+      drops[i]++;
+    }
+    raf=requestAnimationFrame(draw);
+  }
+  function startRain(){ if(reduce){ctx.fillStyle='#040705';ctx.fillRect(0,0,W,H);return;} cancelAnimationFrame(raf); draw(); }
+  function stopRain(){ if(!reduce) cancelAnimationFrame(raf); }
+  window.addEventListener('resize', resize); resize(); startRain();
+
+  /* ---- boot sequence ---- */
+  var lines=[
+    ['[','0.001',']',' EAGLERCRAFT BIOS v1.8.8',' OK'],
+    ['[','0.098',']',' DETECT CPU : WEBGL2-COMPATIBLE',' OK'],
+    ['[','0.210',']',' MEMORY MAP : 256MB / CH=16',' OK'],
+    ['[','0.357',']',' MOUNTING /assets.epk',' 100%'],
+    ['[','0.512',']',' INIT FONT ATLAS (UTF-8/CJK)',' OK'],
+    ['[','0.720',']',' SPAWN WORKER THREADS x4',' OK'],
+    ['[','0.918',']',' HANDSHAKE wss://mc-yangweb',' OK'],
+    ['[','1.140',']',' CHUNK LOADER ONLINE',' OK'],
+    ['> ','',' system check complete — launching console','']
+  ];
+  var done=false, li=0;
+  function renderLine(arr){
+    var d=document.createElement('p'); d.className='line';
+    d.innerHTML='<span class="k">'+arr[0]+arr[1]+arr[2]+'</span>'+
+                (arr[4]?'<span class="ok"> ... '+arr[4]+'</span>':arr[3]);
+    if(!arr[4]) d.textContent=(arr[0]+arr[1]+arr[2]+arr[3]+arr[4]);
+    term.appendChild(d);
+  }
+  function bootStep(){
+    if(li<lines.length){ renderLine(lines[li]); li++;
+      var p=Math.round(li/lines.length*100); fill.style.width=p+'%'; pct.textContent=p+'%';
+      setTimeout(bootStep, reduce?0:220);
+    }else{
+      if(!done){ var c=document.createElement('span'); c.className='cur'; term.appendChild(c); }
+      fill.style.width='100%'; pct.textContent='100%';
+      setTimeout(function(){ if(!done) enterIntro(); }, reduce?200:800);
+    }
+  }
+  function enterIntro(){ if(done)return; done=true; hide(boot); show(intro);
+    document.getElementById('launch').focus(); }
+  function enterGame(){
+    if(game.querySelector('iframe')){ show(game); show(hud); stopRain(); return; }
+    var f=document.createElement('iframe');
+    f.setAttribute('title','Minecraft Web');
+    f.setAttribute('allow','fullscreen; autoplay; pointer-lock; clipboard-write');
+    f.setAttribute('allowfullscreen','');
+    f.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups allow-downloads');
+    loading.classList.remove('hidden');
+    f.onload=function(){ hide(loading); };
+    f.src=GAME_URL;
+    game.insertBefore(f, loading);
+    hide(boot); hide(intro); show(game); show(hud); stopRain();
+  }
+  function backToIntro(){ hide(game); show(intro); startRain();
+    document.getElementById('launch').focus(); }
+  function replayBoot(){ hide(intro); hide(game); hide(hud); show(boot); startRain();
+    term.innerHTML=''; done=false; li=0; fill.style.width='0%'; pct.textContent='0%'; bootStep(); }
+
+  document.getElementById('toIntro').addEventListener('click', enterIntro);
+  document.getElementById('launch').addEventListener('click', enterGame);
+  document.getElementById('backBoot').addEventListener('click', replayBoot);
+  document.getElementById('toIntro2').addEventListener('click', backToIntro);
+  document.addEventListener('keydown', function(e){
+    if(!boot.classList.contains('hidden') && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); enterIntro(); }
+    else if(!intro.classList.contains('hidden') && e.key==='Enter'){ /* let button focus handle */ }
+  });
+  bootStep();
+})();
+</script>
+</body>
+</html>
